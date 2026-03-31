@@ -1,0 +1,60 @@
+buildscript {
+    ext.kotlin_version = '1.9.10'
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.1.0'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+    }
+}
+
+// Workaround for plugins expecting 'flutter' extension
+class FlutterExtensionMock {
+    int compileSdkVersion = 34
+    int minSdkVersion = 23
+    int targetSdkVersion = 34
+    String versionName = '1.0.0'
+    int versionCode = 1
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    // Inject mock flutter extension for plugins that need it
+    if (!project.hasProperty('flutter')) {
+        project.ext.flutter = new FlutterExtensionMock()
+    }
+
+    afterEvaluate { project ->
+        if (project.hasProperty('android')) {
+            if (project.android.namespace == null) {
+                def manifestFile = project.file('src/main/AndroidManifest.xml')
+                if (manifestFile.exists()) {
+                    def match = (manifestFile.text =~ /package="([^"]+)"/)
+                    if (match) {
+                        project.android.namespace = match[0][1]
+                    }
+                }
+            }
+        }
+    }
+}
+
+rootProject.buildDir = '../build'
+subprojects {
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+subprojects {
+    project.evaluationDependsOn(':app')
+}
+
+
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}
